@@ -1,19 +1,15 @@
+# Default image tag is 'latest'
+TAG := latest
+ifeq ($(GIT_TEST), true)
+	TAG := test
+endif
+
 REGISTRY_URL ?= docker.io/aistorage
 
 all: build push
 
-ifeq ($(GIT_TEST),true)
 build:
-	docker build -t $(REGISTRY_URL)/transformer_echo_go:test .
+	docker build -t $(REGISTRY_URL)/transformer_echo_go:$(TAG) .
 
 push:
-	docker push $(REGISTRY_URL)/transformer_echo_go:test
-
-else
-build:
-	docker build -t $(REGISTRY_URL)/transformer_echo_go:latest .
-
-push:
-	docker push $(REGISTRY_URL)/transformer_echo_go:latest
-
-endif
+	docker push $(REGISTRY_URL)/transformer_echo_go:$(TAG)
