@@ -3,10 +3,11 @@ FROM python:slim
 COPY requirements.txt requirements.txt
 RUN pip3 install --upgrade -r requirements.txt
 
-RUN mkdir /code
-WORKDIR /code
-COPY server.py server.py
+COPY app.py app.py
 
 ENV PYTHONUNBUFFERED 1
 
+ENV FLASK_APP=app.py
+
+# Expose Gunicorn port
 EXPOSE 80
