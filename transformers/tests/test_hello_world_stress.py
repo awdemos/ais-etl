@@ -1,110 +1,88 @@
 """
-Stress testing Hello World Transformer for 1 Million objects across all communication types.
+Pytest-based stress suite for the Hello-World ETL transformer.
 
-Copyright (c) 2023-2025, NVIDIA CORPORATION. All rights reserved.
+This module:
+  - Uses a pre-populated `stress_bucket` with 10,000 objects (session-scoped fixture).
+  - Creates a fresh `test_bck` destination bucket per test.
+  - Runs the Hello-World ETL across all server/comm/FQN combinations in parallel.
+  - Verifies object counts and payload correctness on a random sample.
+  - Records per-test durations into `metrics.txt`.
+
+Copyright (c) 2025, NVIDIA CORPORATION. All rights reserved.
 """
 
+import random
 import logging
-from datetime import datetime
 
-from aistore.sdk.etl.etl_const import ETL_COMM_HPULL, ETL_COMM_HPUSH
-from aistore.sdk.etl.etl_templates import HELLO_WORLD
+import pytest
+from aistore.sdk import Bucket
 
-from tests.base import TestBase
-from tests.utils import (
-    format_image_tag_for_git_test_mode,
-    cases,
-    generate_random_string,
-)
+from tests.const import PARAM_COMBINATIONS, HELLO_WORLD_TEMPLATE
 
-# Configure logging
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
 logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+)
 
 
-class TestHelloWorldStress(TestBase):
-    """Stress test for Hello World Transformer with 1 million objects using different communication types."""
-
-    def setUp(self):
-        """Sets up the test environment by defining the source bucket for transformation."""
-        super().setUp()
-        self.images_bck = self.client.bucket(bck_name="stress-test-objects")
-
-    def run_test(self, comm_type: str, test_name: str, arg_type: str = ""):
-        """
-        Runs a Hello World transformation stress test using AIStore ETL.
-
-        Args:
-            comm_type (str): ETL communication type (HPULL, HPUSH).
-            test_name (str): Name of the test case for logging.
-            arg_type (str, optional): Whether to use fully qualified names (FQN). Defaults to "".
-        """
-        # Generate a unique ETL name
-        etl_name = f"hello-world-{generate_random_string(5)}"
-        self.etls.append(etl_name)
-
-        # Generate the ETL template
-        template = HELLO_WORLD.format(communication_type=comm_type, arg_type=arg_type)
-
-        # Adjust template for Git test mode
-        template = format_image_tag_for_git_test_mode(template, "hello_world")
-
-        # Initialize ETL transformation
-        self.client.etl(etl_name).init_spec(
-            template=template, communication_type=comm_type, arg_type=arg_type
-        )
-
-        logger.info(
-            f"Starting ETL test: {test_name} (ETL: {etl_name})\n{self.client.etl(etl_name).view()}"
-        )
-
-        # Measure execution time
-        start_time = datetime.now()
-
-        # Start the transformation job
-        job_id = self.images_bck.transform(
-            etl_name=etl_name, timeout="5m", to_bck=self.test_bck
-        )
-
-        # Wait for job completion
-        self.client.job(job_id).wait(timeout=600, verbose=False)
-
-        # Calculate time taken
-        time_elapsed = datetime.now() - start_time
-
-        # Verify job status
-        job_status = self.client.job(job_id).status()
-        self.assertEqual(
-            job_status.err, "", f"ETL Job {job_id} failed with error: {job_status.err}"
-        )
-
-        # Ensure object count matches between source and destination
-        src_objects = len(self.images_bck.list_all_objects())
-        dest_objects = len(self.test_bck.list_all_objects())
-        self.assertEqual(
-            src_objects,
-            dest_objects,
-            f"Mismatch in object count: {src_objects} vs {dest_objects}",
-        )
-
-        logger.info(
-            "Test: %s | ETL: %s | Duration: %s", test_name, etl_name, time_elapsed
-        )
-
-        # Log results to metrics file
-        with open("metrics.txt", "a+", encoding="utf-8") as file:
-            file.write(f"{test_name} {time_elapsed}\n")
-
-    @cases(
-        (ETL_COMM_HPUSH, "test_hello_world_hpush_fastapi", ""),
-        (ETL_COMM_HPULL, "test_hello_world_hpull_fastapi", ""),
-        (ETL_COMM_HPULL, "test_hello_world_hpull_fastapi_fqn", "fqn"),
-        (ETL_COMM_HPUSH, "test_hello_world_hpush_fastapi_fqn", "fqn"),
+# pylint: disable=too-many-arguments, too-many-locals
+@pytest.mark.stress
+@pytest.mark.parametrize("server_type, comm_type, use_fqn", PARAM_COMBINATIONS)
+def test_hello_world_stress(
+    stress_client,
+    stress_bucket: Bucket,
+    test_bck: Bucket,
+    etl_factory,
+    stress_metrics,
+    stress_object_count,
+    server_type: str,
+    comm_type: str,
+    use_fqn: bool,
+):
+    """
+    Stress test for Hello-World ETL: copy 10k objects with transformation.
+    """
+    # 1) Initialize ETL
+    label = f"HELLO WORLD | {server_type:<8} | {comm_type:<6} | {'fqn' if use_fqn else '':<4}"
+    etl_name = etl_factory(
+        tag="hello-world",
+        server_type=server_type,
+        template=HELLO_WORLD_TEMPLATE,
+        communication_type=comm_type,
+        use_fqn=use_fqn,
     )
-    def test_hello_world_stress(self, test_case):
-        """Runs stress tests for Hello World ETL transformation with different communication types."""
-        comm_type, test_name, arg_type = test_case
-        self.run_test(comm_type, test_name, arg_type)
+
+    # 2) Run transform job
+    job_id = stress_bucket.transform(
+        etl_name=etl_name,
+        to_bck=test_bck,
+        num_workers=24,
+        timeout="10m",
+    )
+    job = stress_client.job(job_id)
+    job.wait(timeout=600)
+    duration = job.get_total_time()
+
+    logger.info(
+        "ETL '%s' completed in %ss (srv=%s, comm=%s, fqn=%s)",
+        etl_name,
+        duration,
+        server_type,
+        comm_type,
+        use_fqn,
+    )
+
+    # 3) Verify counts
+    objs = list(test_bck.list_all_objects())
+    assert (
+        len(objs) == stress_object_count
+    ), f"Expected {stress_object_count} objects, got {len(objs)}"
+
+    # 4) Sample and verify payload
+    samples = random.sample(objs, 10)
+    for entry in samples:
+        data = test_bck.object(entry.name).get_reader().read_all()
+        assert data == b"Hello World!", f"Mismatch in object {entry.name}"
+
+    # 5) Record metric
+    stress_metrics.append((label, duration))
