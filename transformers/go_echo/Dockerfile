@@ -17,5 +17,5 @@ FROM alpine:3.19
 WORKDIR /app
 COPY --from=builder /app/echo .
 
-EXPOSE 80
+EXPOSE 8000
 CMD ["./echo"]

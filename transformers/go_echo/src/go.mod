@@ -2,7 +2,7 @@ module github.com/NVIDIA/ais-etl/transformers/go_echo/src
 
 go 1.24
 
-require github.com/NVIDIA/aistore v1.3.28-0.20250501012007-d85f26c3c672
+require github.com/NVIDIA/aistore v1.3.29-0.20250514164659-82fcb58b08f3
 
 require (
 	github.com/OneOfOne/xxhash v1.2.8 // indirect

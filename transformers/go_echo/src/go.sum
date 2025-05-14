@@ -1,5 +1,5 @@
-github.com/NVIDIA/aistore v1.3.28-0.20250501012007-d85f26c3c672 h1:Aeii1F7pkCI3vNy74DHNkkmAlcARcoZUVRBZDq9h+v4=
-github.com/NVIDIA/aistore v1.3.28-0.20250501012007-d85f26c3c672/go.mod h1:fG/SUrxDWPoTTZALVMdPMAdY56sar3aiRZVUI+hn++4=
+github.com/NVIDIA/aistore v1.3.29-0.20250514164659-82fcb58b08f3 h1:m6JYbp0ri4xddY6ch9Epeox4o6/0D41rujtZGNCDgw8=
+github.com/NVIDIA/aistore v1.3.29-0.20250514164659-82fcb58b08f3/go.mod h1:fG/SUrxDWPoTTZALVMdPMAdY56sar3aiRZVUI+hn++4=
 github.com/OneOfOne/xxhash v1.2.8 h1:31czK/TI9sNkxIKfaUfGlU47BAxQ0ztGgd9vPyqimf8=
 github.com/OneOfOne/xxhash v1.2.8/go.mod h1:eZbhyaAYD41SGSSsnmcpxVoRiQ/MPUTjUdIIOT9Um7Q=
 github.com/andybalholm/brotli v1.1.1 h1:PR2pgnyFznKEugtsUo0xLdDop5SKXd5Qf5ysW+7XdTA=
